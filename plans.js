@@ -2,7 +2,7 @@
    API 為空字串時，資料只存在這個瀏覽器（管理員代填）；填入 Apps Script 網址後，改為全校共用。 */
 (function(){
 'use strict';
-var API='';   // 部署 Apps Script 後，把網址貼在這裡，例如 https://script.google.com/macros/s/xxxx/exec
+var API='https://script.google.com/macros/s/AKfycby7p47BYUXi-W15yjhU-czH8PcL4txQP55sby5h91oTqkNadDuZ7ROxSpCGpkXpuAwoIA/exec';   // 共用儲存（Google Apps Script 網頁應用程式）
 var CN=['','一','二','三','四','五','六'];
 var SUBJ=[{k:'ch',n:'國語'},{k:'en',n:'英語'},{k:'ma',n:'數學'},{k:'sc',n:'自然與生活科技'},{k:'so',n:'社會'}];
 var EXAMS={'final-115-1':{name:'115學年度第一學期 期末評量',days:['2027-01-11','2027-01-12','2027-01-13','2027-01-14','2027-01-15'],periods:7}};
