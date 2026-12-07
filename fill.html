@@ -5,26 +5,61 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>新竹縣大坪實小｜考試範圍與節次填報</title>
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-/* 與管理頁同一組深色控台色票。版面：標題、說明、填寫表單、每日總表。 */
-:root{--bg:#0D1411;--panel:#131D18;--panel2:#18251E;--line:#25352C;--text:#DCE8E0;--mute:#93A89B;--accent:#6EE7B7;--warn:#F2B54A;--bad:#FF8F80;--mono:'JetBrains Mono',ui-monospace,monospace;color-scheme:dark}
+/* 風格：A 的字樣（襯線標題、暖灰字色）＋ D 的版面（霧灰底、細線分區、朱紅重點）。大字級，方便閱讀。 */
+:root{--bg:#ECE9E2;--panel:#FBFAF7;--panel2:#E3DFD5;--line:#BDB8AB;--text:#26262A;--mute:#58564F;--accent:#B33F27;--warn:#8A5A00;--bad:#A3281A;--ok:#1F6B45;--serif:'Noto Serif TC',serif;color-scheme:light}
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--text);font-family:'Noto Sans TC',system-ui,sans-serif;font-size:15px;line-height:1.5}
-body{padding:0 16px 56px}
-.wrap{max-width:1200px;margin:0 auto;display:flex;flex-direction:column;gap:20px;padding-top:28px}
-.eyebrow{font-family:var(--mono);font-size:12px;color:var(--accent);letter-spacing:.08em}
-h1{margin:4px 0 0;font-size:28px;text-wrap:balance}
-ol{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:2px}
-.box{border:1px solid var(--line);border-radius:6px;background:var(--panel);padding:16px}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.sfoot{margin:36px 0 24px;padding-top:14px;border-top:1px solid var(--line);color:var(--mute);font-size:13px;text-align:center}.sfoot b{color:var(--text);font-weight:500}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:'Noto Sans TC',system-ui,sans-serif;font-size:20px;line-height:1.6}
+body{padding:0 20px 48px}
+.wrap{max-width:1040px;margin:0 auto;display:flex;flex-direction:column;gap:0;padding-top:48px}
+header{padding-bottom:34px}
+.eyebrow{font-size:17px;color:var(--mute);letter-spacing:.18em;font-weight:500;margin-bottom:14px}
+.bar5{width:56px;height:5px;background:var(--accent);margin-bottom:16px}
+h1{margin:0;font-family:var(--serif);font-size:48px;line-height:1.25;font-weight:700;letter-spacing:.03em;text-wrap:balance}
+.box{border-top:1px solid #BDB8AB;padding:30px 0}
+.box+.note,.pl>.note{margin-top:0}
+ol{margin:0;padding-left:26px;display:flex;flex-direction:column;gap:8px}
+ol li::marker{color:var(--accent);font-weight:700}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.sfoot{margin:30px 0 24px;padding-top:16px;border-top:1px solid #BDB8AB;color:var(--mute);font-size:17px;text-align:center}.sfoot b{color:var(--text);font-weight:700}
+/* 填報元件（plans.js）的覆寫 */
+.paper .pl{gap:0}
+.paper .pl .panel{background:transparent;border:0;border-top:1px solid #BDB8AB;border-radius:0;padding:32px 0;gap:20px}
+.paper .pl .panel h2{font-family:var(--serif);font-size:26px;font-weight:700}
+.paper .pl label{font-size:19px;font-weight:700;color:var(--text)}
+.paper .pl .row{gap:20px;align-items:flex-end}
+.paper .pl .fld{gap:8px}.paper .pl .row>.fld{flex:1 1 260px}
+.paper .pl .sel,.paper .pl .txt{min-height:60px;font-size:20px;padding:8px 16px;background:#FBFAF7;border:2px solid #8C877B;border-radius:2px;color:var(--text);width:100%}
+.paper .pl .b{min-height:56px;font-size:19px;padding:8px 22px;border:2px solid #8C877B;border-radius:2px;background:#FBFAF7;color:var(--text)}
+.paper .pl .b.pri{min-height:62px;padding:0 52px;font-size:22px;font-weight:700;background:var(--accent);border-color:var(--accent);color:#fff}
+.paper .pl .b.sm{min-height:44px;font-size:16px}
+.paper .pl .m{font-size:18px;border-radius:2px;border-width:2px;color:var(--warn);border-color:var(--warn);background:#FFF6E2}
+.paper .pl .m.err{color:var(--bad);border-color:var(--bad);background:#FDEDEA}
+.paper .pl .m.ok{color:var(--ok);border-color:var(--ok);background:#E8F4EC}
+.paper .pl .note,.paper .pl .mute{font-size:17px;color:var(--mute)}
+.paper .pl .bar{height:14px;border-radius:7px;background:#D9D5CA}.paper .pl .bar i{background:var(--accent)}
+.paper .pl .chips{gap:10px}
+.paper .pl .chip{font-size:17px;padding:6px 14px;border:1px solid #8A2B18;color:#8A2B18;border-radius:2px;background:#F7F5F0}
+.paper .pl .day{background:#FBFAF7;border:1px solid #BDB8AB;border-radius:2px;margin-top:18px}
+.paper .pl .day h3{font-family:var(--serif);font-size:21px;border-bottom:1px solid #BDB8AB;background:#E3DFD5}
+.paper .pl th{font-size:16px;font-weight:700;color:var(--text);border-bottom:1px solid #BDB8AB}
+.paper .pl td{border-bottom:1px solid #E1DDD2;font-size:16px}
+.paper .pl td.p{font-family:inherit;font-weight:700;color:var(--text)}
+.paper .pl .slot{background:#F6DDD5;color:#6E2113;border-radius:2px}
+.paper .pl .slot b{font-size:16px}.paper .pl .slot span{font-size:15px;opacity:1}
+.paper .pl .slot.lock{background:#26262A;color:#fff}
+.paper .pl .slot.cont{background:#FBEBE5;opacity:1}
+.paper .pl .slot.lock.cont{background:#4A4A50;color:#fff}
+.paper .pl .empty{color:#9A958A}
+.paper .pl .tbl td{font-size:17px}
 </style>
 </head>
-<body>
+<body class="paper">
 <div class="wrap">
   <header>
     <div class="eyebrow">新竹縣大坪實小　115學年度第一學期　期末評量</div>
+    <div class="bar5"></div>
     <h1>考試範圍與節次填報</h1>
   </header>
   <div class="box">
