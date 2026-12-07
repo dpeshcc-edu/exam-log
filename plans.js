@@ -85,7 +85,7 @@ function mount(root,opt){
  var ex=opt.exam,cfg=EXAMS[ex];
  root.textContent='';
  if(!cfg){root.appendChild(el('div',{class:'pl'},el('div',{class:'m',text:'這場考試還沒有設定考試週的日期與節次，請聯絡管理員。'})));return}
- var S=STATE[ex]||(STATE[ex]={plans:{},loaded:false,err:'',msg:'',busy:false,form:{g:0,k:'',date:'',period:'',span:'1',range:''},arm:null,code:'',ts:0,now:null});
+ var S=STATE[ex]||(STATE[ex]={plans:{},loaded:false,err:'',msg:'',busy:false,form:{g:0,k:'',date:'',period:'',span:'1',range:'',u1:'',u2:'',note:''},arm:null,code:'',ts:0,now:null});
  try{S.code=S.code||sessionStorage.getItem('jiaojuan-admincode')||''}catch(e){}
  var admin=opt.mode==='admin';
  var wrap=el('div',{class:'pl'});root.appendChild(wrap);
@@ -125,9 +125,13 @@ function mount(root,opt){
   var dsel=el('select',{class:'sel',id:'pl-d','aria-label':'考試日期'},el('option',{value:'',text:'請選日期'}),cfg.days.map(function(d){return el('option',{value:d,text:md(d)})}));dsel.value=f.date;dsel.addEventListener('change',function(){f.date=dsel.value});
   var psel=el('select',{class:'sel',id:'pl-p','aria-label':'節次'},el('option',{value:'',text:'請選節次'}),Array.apply(null,Array(cfg.periods)).map(function(_,i){return el('option',{value:String(i+1),text:'第 '+(i+1)+' 節'})}));psel.value=f.period;psel.addEventListener('change',function(){f.period=psel.value});
   var ssel=el('select',{class:'sel',id:'pl-s','aria-label':'連續節數'},el('option',{value:'1',text:'1 節'}),el('option',{value:'2',text:'連續 2 節'}));ssel.value=f.span;ssel.addEventListener('change',function(){f.span=ssel.value});
-  var rng=el('textarea',{class:'txt',id:'pl-r','aria-label':'考試範圍',placeholder:'例如：第五課到第八課、習作 25~40 頁',maxlength:'200'});rng.value=f.range;rng.addEventListener('input',function(){f.range=rng.value});
+  function usel(id,lab,val,ph,on){var opts=[el('option',{value:'',text:ph})];for(var u=1;u<=UNITS;u++)opts.push(el('option',{value:String(u),text:'第 '+u+' 單元'}));var sl=el('select',{class:'sel',id:id,'aria-label':lab},opts);sl.value=val;sl.addEventListener('change',function(){on(sl.value)});return sl}
+  var u1s=usel('pl-u1','從第幾單元',f.u1,'請選單元',function(v){f.u1=v;if(!f.u2||+f.u2<+v)f.u2=v;redraw()});
+  var u2s=usel('pl-u2','到第幾單元',f.u2,'請選單元',function(v){f.u2=v});
+  var rng=el('input',{class:'sel',id:'pl-r',type:'text','aria-label':'補充說明（選填）',placeholder:'選填，例如：習作 25～40 頁、含複習',maxlength:'120'});rng.value=f.note;rng.addEventListener('input',function(){f.note=rng.value});
   panel.appendChild(el('div',{class:'row'},el('div',{class:'fld'},el('label',{for:'pl-d',text:'考試日期'}),dsel),el('div',{class:'fld'},el('label',{for:'pl-p',text:'節次'}),psel),el('div',{class:'fld'},el('label',{for:'pl-s',text:'連續節數'}),ssel)));
-  panel.appendChild(el('div',{class:'fld'},el('label',{for:'pl-r',text:'考試範圍'}),rng));
+  panel.appendChild(el('div',{class:'row'},el('div',{class:'fld'},el('label',{for:'pl-u1',text:'考試範圍：從'}),u1s),el('div',{class:'fld'},el('label',{for:'pl-u2',text:'到'}),u2s)));
+  panel.appendChild(el('div',{class:'fld'},el('label',{for:'pl-r',text:'補充說明（選填）'}),rng));
   if(cur&&cur.date)panel.appendChild(el('div',{class:'note',text:'目前已填：'+md(cur.date)+' 第 '+cur.period+(+cur.span>1?'~'+(+cur.period+ +cur.span-1):'')+' 節，最後更新 '+tstr(cur.updatedAt)+(cur.locked?'（已鎖定）':'')}));
   if(locked)panel.appendChild(el('div',{class:'m',text:'這張考卷已經由教務鎖定，不能再修改。需要更動請聯絡教務處。'}));
   panel.appendChild(el('div',{class:'row'},el('button',{class:'b pri',disabled:S.busy||locked,text:S.busy?'儲存中…':'儲存',onclick:function(){savePlan(S,ex,cfg,pid,admin,redraw)}})));
@@ -170,10 +174,16 @@ function mount(root,opt){
   ap.appendChild(el('button',{class:'b',style:'align-self:flex-start',text:'重新整理資料',onclick:function(){refresh(true)}}));
   wrap.appendChild(ap)}
 }
-function loadForm(S){var f=S.form;f.date='';f.period='';f.span='1';f.range='';if(!f.g||!f.k)return;var o=S.plans['g'+f.g+f.k];if(o&&o.date){f.date=o.date;f.period=String(o.period);f.span=String(o.span||1);f.range=o.range||''}}
+var UNITS=12;
+function parseRange(r){var m=/^第 (\d+) 單元(?: 到 第 (\d+) 單元)?(?:｜([\s\S]*))?$/.exec(String(r||''));if(m)return{u1:m[1],u2:m[2]||m[1],note:m[3]||''};return{u1:'',u2:'',note:String(r||'')}}
+function buildRange(f){if(!f.u1)return'';var u1=+f.u1,u2=+(f.u2||f.u1);var t='第 '+u1+' 單元'+(u2>u1?' 到 第 '+u2+' 單元':'');var n=String(f.note||'').trim();return n?t+'｜'+n:t}
+function loadForm(S){var f=S.form;f.date='';f.period='';f.span='1';f.range='';f.u1='';f.u2='';f.note='';if(!f.g||!f.k)return;var o=S.plans['g'+f.g+f.k];if(o&&o.date){f.date=o.date;f.period=String(o.period);f.span=String(o.span||1);f.range=o.range||'';var pr=parseRange(f.range);f.u1=pr.u1;f.u2=pr.u2;f.note=pr.note}}
 
 async function savePlan(S,ex,cfg,pid,admin,redraw){
  var f=S.form;S.err='';S.msg='';
+ if(!f.u1){S.err='請選考試範圍（從第幾單元）。';redraw();return}
+ if(f.u2&&+f.u2<+f.u1){S.err='「到」的單元不能比「從」的單元小。';redraw();return}
+ f.range=buildRange(f);
  var e=check(cfg,S.plans,pid,f.date,f.period,f.span,f.range);
  if(e){S.err=e;redraw();return}
  S.busy=true;redraw();
