@@ -106,6 +106,9 @@ textarea.inp{width:100%;min-height:96px;resize:vertical}
 .sect header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline}
 .row2{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 select.inp{min-width:140px}
+.pip.fix{border-color:var(--warn);color:var(--warn);background:repeating-linear-gradient(135deg,#3a2f12 0 4px,#2a220d 4px 8px)}
+.st.fix{color:var(--warn)}
+.pc.fix{border-color:var(--warn)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -175,18 +178,23 @@ var $=function(id){return document.getElementById(id)};
 /* ---------- data helpers ---------- */
 function subKey(pid,st){return pid+'__s'+st}
 function events(pid,st){var d=S.subs[subKey(pid,st)];return d&&d.events?d.events:[]}
-function valid(pid,st){return events(pid,st).filter(function(e){return !e.void})}
+function valid(pid,st){return events(pid,st).filter(function(e){return !e.void&&e.type!=='return'})}
+function activeEvs(pid,st){return events(pid,st).filter(function(e){return !e.void})}
+function pendingFix(pid,st){var a=activeEvs(pid,st);return a.length>0&&a[a.length-1].type==='return'}
+function lastReturn(pid,st){var a=activeEvs(pid,st);var e=a[a.length-1];return e&&e.type==='return'?e:null}
+function canReturn(pid,st){return valid(pid,st).length>0&&!pendingFix(pid,st)}
 function stageObj(n){return STAGES[n-1]}
 function status(pid,st){
  var s=stageObj(st),v=valid(pid,st),dl=new Date(s.dl).getTime(),now=Date.now();
  var late=v.some(function(e){return new Date(e.at).getTime()>dl});
+ if(pendingFix(pid,st))return{t:'待修正',c:'fix',late:late||now>dl,k:'fix'};
  if(!v.length){return now>dl?{t:'逾期未交',c:'bad',late:true,k:'miss'}:{t:'尚未交卷',c:'no',late:false,k:'none'}}
  if(v.length===1)return{t:'已交卷',c:'ok',late:late,k:'done'};
  return{t:'已修改 '+(v.length-1)+' 次',c:'mod',late:late,k:'mod'}}
 function progress(pid){ // 目前走到哪一階段
- var cur=0,mods=0,last=null;
- for(var st=1;st<=4;st++){var v=valid(pid,st);if(v.length){cur=st;mods+=v.length-1;var e=v[v.length-1];if(!last||e.at>last)last=e.at}}
- return{cur:cur,mods:mods,last:last}}
+ var cur=0,mods=0,last=null,pend=0;
+ for(var st=1;st<=4;st++){var v=valid(pid,st);if(v.length){cur=st;mods+=v.length-1;var e=v[v.length-1];if(!last||e.at>last)last=e.at}if(!pend&&pendingFix(pid,st))pend=st}
+ return{cur:cur,mods:mods,last:last,pend:pend}}
 function calendarStage(){var now=Date.now(),out=[];STAGES.forEach(function(s){var a=new Date(s.start+'T00:00:00+08:00').getTime(),b=new Date(s.end+'T23:59:59+08:00').getTime();if(now>=a&&now<=b)out.push(s)});
  if(out.length)return out.map(function(s){return '階段 '+s.n+' '+(s.short||s.name)}).join('、');
  if(now<new Date(STAGES[0].start+'T00:00:00+08:00').getTime())return '尚未開始（'+md(STAGES[0].start).replace(/\(.\)/,'')+' 起）';
@@ -219,12 +227,25 @@ function voidEv(p,st,idx){
  var key=subKey(p.id,st);S.arm=null;S.err='';
  try{
   var evs=events(p.id,st).map(function(e){return Object.assign({},e)});var e=evs[idx];if(!e||e.void)throw new Error('找不到該筆紀錄');
-  var n=0;for(var i=0;i<=idx;i++)if(!evs[i].void)n++;
+  var n=0;for(var i=0;i<=idx;i++)if(!evs[i].void&&evs[i].type!=='return')n++;
   e.void=true;e.voidAt=new Date().toISOString();
   S.subs[key]={pid:p.id,stage:st,events:evs};
-  S.audit.unshift({at:e.voidAt,eff:e.at,pid:p.id,pname:p.name,stage:st,n:n,action:'作廢',note:e.note||''});
+  S.audit.unshift({at:e.voidAt,eff:e.at,pid:p.id,pname:p.name,stage:st,n:n,action:'作廢',kind:e.type==='return'?'return':'',note:e.note||''});
   persist();
  }catch(x){S.err='作廢失敗：'+(x&&x.message?x.message:x)}
+ render()}
+function alabel(a){return a.action==='退回'?'退回修正':a.action==='作廢'?(a.kind==='return'?'作廢 退回修正':'作廢 '+label(a.n)):label(a.n)+(a.action==='補登'?'（補登）':'')}
+function returnEv(p,st,manualLocal,note){
+ var key=subKey(p.id,st);S.err='';
+ try{
+  if(!canReturn(p.id,st))throw new Error('這個階段還沒有交卷紀錄，或已經是待修正');
+  var rec=new Date().toISOString(),at=rec,manual=false;
+  if(manualLocal){var d=new Date(manualLocal+':00+08:00');if(isNaN(d.getTime()))throw new Error('補登時間格式不正確');at=d.toISOString();manual=true}
+  var evs=events(p.id,st).slice();evs.push({type:'return',at:at,rec:rec,manual:manual,note:note||''});
+  S.subs[key]={pid:p.id,stage:st,events:evs};
+  S.audit.unshift({at:rec,eff:at,pid:p.id,pname:p.name,stage:st,n:valid(p.id,st).length,action:'退回',note:note||''});
+  persist();delete S.draft[key];
+ }catch(e){S.err='退回失敗：'+(e&&e.message?e.message:e)}
  render()}
 function backupJson(){return JSON.stringify({v:2,exportedAt:new Date().toISOString(),cur:ST.cur,exams:ST.exams,data:ST.data},null,1)}
 function importJson(text){
@@ -239,8 +260,8 @@ function importJson(text){
 function csvCell(v){v=String(v==null?'':v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
 function csvOf(rows){return rows.map(function(r){return r.map(csvCell).join(',')}).join('\n')}
 function overviewCsv(){
- var rows=[['年級','科目','目前階段','修改總次數','階段1','階段2','階段3','階段4']];
- PAPERS.forEach(function(p){var pr=progress(p.id);var r=[CN[p.g]+'年級',p.sn,pr.cur?'已送階段 '+pr.cur:'尚未交卷',pr.mods];
+ var rows=[['年級','科目','目前階段','待修正','修改總次數','階段1','階段2','階段3','階段4']];
+ PAPERS.forEach(function(p){var pr=progress(p.id);var r=[CN[p.g]+'年級',p.sn,pr.cur?'已送階段 '+pr.cur:'尚未交卷',pr.pend?'階段 '+pr.pend:'',pr.mods];
   for(var st=1;st<=4;st++){var v=valid(p.id,st);r.push(v.length?TF(v[0].at)+(v.length>1?'（修改 '+(v.length-1)+' 次，最後 '+TF(v[v.length-1].at)+'）':''):'')}rows.push(r)});
  return csvOf(rows)}
 function matrixCsv(st){
@@ -250,7 +271,7 @@ function matrixCsv(st){
  return csvOf(rows)}
 function auditCsv(){
  var rows=[['實際登記時間','事件時間','考卷','階段','動作','備註']];
- S.audit.forEach(function(a){rows.push([TF(a.at),TF(a.eff||a.at),a.pname,stageObj(a.stage).name,a.action==='作廢'?'作廢 '+label(a.n):label(a.n)+(a.action==='補登'?'（補登）':''),a.note||''])});
+ S.audit.forEach(function(a){rows.push([TF(a.at),TF(a.eff||a.at),a.pname,stageObj(a.stage).name,alabel(a),a.note||''])});
  return csvOf(rows)}
 async function copyCsv(text,title){
  try{await navigator.clipboard.writeText(text);S.csv={title:title,text:text,copied:true}}catch(e){S.csv={title:title,text:text,copied:false}}
@@ -282,13 +303,14 @@ function paperPips(p){
  for(var st=1;st<=4;st++){var v=valid(p.id,st),s=stageObj(st),cls='',txt=String(st);
   if(v.length){var late=v.some(function(e){return new Date(e.at).getTime()>new Date(s.dl).getTime()});cls=late?'late':'ok';if(v.length>1)txt+='+'+(v.length-1)}
   else if(Date.now()>new Date(s.dl).getTime())cls='miss';
+  if(pendingFix(p.id,st)){cls='fix';txt=st+'!'}
   wrap.appendChild(el('span',{class:'pip '+cls,text:txt,title:'階段 '+st+' '+s.short+(v.length?'：'+T(v[v.length-1].at):'')}))}
  return wrap}
 function renderOverview(v){
- var cnt={all:PAPERS.length,none:0,s1:0,s2:0,s3:0,s4:0,late:0};
- PAPERS.forEach(function(p){var pr=progress(p.id);if(!pr.cur)cnt.none++;else cnt['s'+pr.cur]++;
+ var cnt={all:PAPERS.length,none:0,s1:0,s2:0,s3:0,s4:0,late:0,fix:0};
+ PAPERS.forEach(function(p){var pr=progress(p.id);if(!pr.cur)cnt.none++;else cnt['s'+pr.cur]++;if(pr.pend)cnt.fix++;
   for(var st=1;st<=4;st++){if(status(p.id,st).late){cnt.late++;break}}});
- v.appendChild(el('div',{class:'tiles'},tile('考卷總數',cnt.all),tile('尚未交卷',cnt.none),tile('已送階段 1',cnt.s1,'var(--accent)'),tile('已送階段 2',cnt.s2,'var(--accent)'),tile('已送階段 3',cnt.s3,'var(--accent)'),tile('已送階段 4',cnt.s4,'var(--accent)'),tile('有逾期紀錄',cnt.late,cnt.late?'var(--bad)':null)));
+ v.appendChild(el('div',{class:'tiles'},tile('考卷總數',cnt.all),tile('尚未交卷',cnt.none),tile('已送階段 1',cnt.s1,'var(--accent)'),tile('已送階段 2',cnt.s2,'var(--accent)'),tile('已送階段 3',cnt.s3,'var(--accent)'),tile('已送階段 4',cnt.s4,'var(--accent)'),tile('待修正',cnt.fix,cnt.fix?'var(--warn)':null),tile('有逾期紀錄',cnt.late,cnt.late?'var(--bad)':null)));
  v.appendChild(el('div',{class:'bar'},el('span',{class:'note',text:'今天的時程：'+calendarStage()}),el('button',{class:'btn',text:'複製總表 (CSV)',onclick:function(){copyCsv(overviewCsv(),'總表')}})));
  if(S.csv)v.appendChild(csvBox());
  if(S.err)v.appendChild(el('div',{class:'msg err',role:'alert',text:S.err}));
@@ -304,7 +326,8 @@ function renderOverview(v){
    var stText,sub='';
    if(!pr.cur){stText=status(p.id,1).k==='miss'?'階段 1 逾期未交':'尚未交卷'}
    else{stText='已送階段 '+pr.cur+'　'+stageObj(pr.cur).short;sub=(pr.mods?'修改 '+pr.mods+' 次　':'')+'最近 '+T(pr.last)}
-   grid.appendChild(el('button',{class:'pc','aria-pressed':S.sel===p.id?'true':'false','aria-label':p.name+'：'+stText,onclick:function(){S.sel=S.sel===p.id?null:p.id;render()}},
+   if(pr.pend){stText='階段 '+pr.pend+' 待修正　'+stageObj(pr.pend).short;var lr=lastReturn(p.id,pr.pend);sub='退回 '+T(lr.at)+(pr.mods?'　修改 '+pr.mods+' 次':'')}
+   grid.appendChild(el('button',{class:'pc'+(pr.pend?' fix':''),'aria-pressed':S.sel===p.id?'true':'false','aria-label':p.name+'：'+stText,onclick:function(){S.sel=S.sel===p.id?null:p.id;render()}},
     el('div',{class:'t'},el('b',{text:sj.n})),
     paperPips(p),
     el('div',{class:'s'},document.createTextNode(stText),sub?el('small',{text:sub}):null)))})}
@@ -313,6 +336,7 @@ function renderOverview(v){
  [['1','ok'],['2','late'],['3','miss'],['4','']].forEach(function(x,i){});
  lg.appendChild(el('span',{class:'pip ok',text:'1'}));lg.appendChild(el('span',{text:'準時已交'}));
  lg.appendChild(el('span',{class:'pip late',text:'2'}));lg.appendChild(el('span',{text:'有逾期紀錄'}));
+ lg.appendChild(el('span',{class:'pip fix',text:'2!'}));lg.appendChild(el('span',{text:'退回待修正'}));
  lg.appendChild(el('span',{class:'pip miss',text:'3'}));lg.appendChild(el('span',{text:'截止日已過仍未交'}));
  lg.appendChild(el('span',{class:'pip',text:'4'}));lg.appendChild(el('span',{text:'尚未到截止日'}));
  lg.appendChild(el('span',{text:'數字是階段，「+1」代表該階段修改過 1 次。點格子可看明細與登記。'}));
@@ -331,16 +355,16 @@ function paperPanel(p){
   if(!evs.length)blk.appendChild(el('span',{class:'none',text:'尚無紀錄'}));
   var n=0;
   evs.forEach(function(e,idx){
-   if(!e.void)n++;
-   var late=!e.void&&new Date(e.at).getTime()>new Date(s.dl).getTime();
+   var isRet=e.type==='return';if(!e.void&&!isRet)n++;
+   var late=!e.void&&!isRet&&new Date(e.at).getTime()>new Date(s.dl).getTime();
    var row=el('div',{class:'ev'+(e.void?' void':'')});
-   row.appendChild(el('span',{class:late?'dl':'',text:(e.void?'作廢':label(n))+'　事件 '+T(e.at)+(e.manual?'（補登）':'')+'　登記 '+T(e.rec||e.at)+(e.note?'　備註：'+e.note:'')+(late?'　逾期':'')}));
+   row.appendChild(el('span',{class:late?'dl':'',text:(e.void?'作廢':(isRet?'退回修正':label(n)))+'　事件 '+T(e.at)+(e.manual?'（補登）':'')+'　登記 '+T(e.rec||e.at)+(e.note?'　備註：'+e.note:'')+(late?'　逾期':'')}));
    if(S.admin&&!e.void){var armed=S.arm===key+':'+idx;row.appendChild(el('button',{class:'btn sm danger',text:armed?'再按一次確認作廢':'作廢',onclick:function(){if(armed){voidEv(p,st,idx)}else{S.arm=key+':'+idx;render();setTimeout(function(){if(S.arm===key+':'+idx){S.arm=null;render()}},4000)}}}))}
    blk.appendChild(row)});
   if(S.admin){
    var note=el('input',{class:'inp',id:'n-'+key,type:'text',placeholder:'備註（選填）',value:d.note||'','aria-label':'階段 '+st+' 備註'});note.addEventListener('input',function(){d.note=note.value});
    var at=el('input',{class:'inp',id:'a-'+key,type:'datetime-local',value:d.at||'','aria-label':'階段 '+st+' 補登時間（台北時間，留空代表現在）'});at.addEventListener('input',function(){d.at=at.value});
-   blk.appendChild(el('div',{class:'row2'},note,at,el('button',{class:'btn pri',disabled:!!S.busy[key],text:S.busy[key]?'記錄中…':(d.at?'以此時間補登':(v.length?'登記第'+(CN[v.length+1]||v.length+1)+'次修改':'登記交卷')),onclick:function(){stamp(p,st,d.at||null,d.note||'')}})))}
+   blk.appendChild(el('div',{class:'row2'},note,at,el('button',{class:'btn pri',disabled:!!S.busy[key],text:S.busy[key]?'記錄中…':(d.at?'以此時間補登':(pendingFix(p.id,st)?'登記修正後重交':(v.length?'登記第'+(CN[v.length+1]||v.length+1)+'次修改':'登記交卷'))),onclick:function(){stamp(p,st,d.at||null,d.note||'')}}),canReturn(p.id,st)?el('button',{class:'btn',disabled:!!S.busy[key],text:'退回修正',onclick:function(){returnEv(p,st,d.at||null,d.note||'')}}):null))}
   panel.appendChild(blk)})(st);
  if(S.admin)panel.appendChild(el('p',{class:'note',text:'補登時間欄留空，按鈕就以現在的時間登記；填了時間則以該時間補登，並標示為補登。'}));
  return panel}
@@ -351,9 +375,9 @@ function renderStage(v){
  var sw=el('div',{class:'stages',role:'group','aria-label':'選擇階段'});
  STAGES.filter(function(x){return !x.off}).forEach(function(x){sw.appendChild(el('button',{class:'stg','aria-pressed':x.n===st?'true':'false',onclick:function(){S.stage=x.n;S.open=null;render()}},el('b',{text:'階段 '+x.n+'　'+x.short}),el('small',{text:daysLeftText(x)})))});
  v.appendChild(sw);
- var cnt={all:PAPERS.length,done:0,mod:0,none:0,late:0};
- PAPERS.forEach(function(p){var q=status(p.id,st);if(q.k==='done'||q.k==='mod')cnt.done++;if(q.k==='mod')cnt.mod++;if(q.k==='none'||q.k==='miss')cnt.none++;if(q.late)cnt.late++});
- v.appendChild(el('div',{class:'tiles'},tile('應交',cnt.all),tile('已交卷',cnt.done,'var(--accent)'),tile('有修改紀錄',cnt.mod,'var(--warn)'),tile('尚未交卷',cnt.none),tile('逾期',cnt.late,cnt.late?'var(--bad)':null)));
+ var cnt={all:PAPERS.length,done:0,mod:0,none:0,late:0,fix:0};
+ PAPERS.forEach(function(p){var q=status(p.id,st);if(q.k==='done'||q.k==='mod'||q.k==='fix')cnt.done++;if(q.k==='fix')cnt.fix++;if(q.k==='mod')cnt.mod++;if(q.k==='none'||q.k==='miss')cnt.none++;if(q.late)cnt.late++});
+ v.appendChild(el('div',{class:'tiles'},tile('應交',cnt.all),tile('已交卷',cnt.done,'var(--accent)'),tile('有修改紀錄',cnt.mod,'var(--warn)'),tile('待修正',cnt.fix,cnt.fix?'var(--warn)':null),tile('尚未交卷',cnt.none),tile('逾期',cnt.late,cnt.late?'var(--bad)':null)));
  if(S.err)v.appendChild(el('div',{class:'msg err',role:'alert',text:S.err}));
  var bar=el('div',{class:'bar'});
  var gs=el('select',{class:'inp',id:'gsel','aria-label':'年級篩選'},el('option',{value:'0',text:'全部年級'}),[1,2,3,4,5,6].map(function(g){return el('option',{value:String(g),text:CN[g]+'年級'})}));
@@ -380,9 +404,9 @@ function renderRows(){
   tr.appendChild(el('td',{class:'name',text:p.name}));
   for(var i=0;i<3;i++)tr.appendChild(el('td',{},v[i]?chipsFor([v[i]],s.dl):el('span',{class:'none',text:'—'})));
   tr.appendChild(el('td',{},v.length>3?chipsFor(v.slice(3),s.dl):el('span',{class:'none',text:'—'})));
-  tr.appendChild(el('td',{},el('span',{class:'st '+stt.c,text:stt.t}),stt.late&&stt.k!=='miss'?el('span',{class:'flag',text:'逾期'}):null));
+  var lr=lastReturn(p.id,st);tr.appendChild(el('td',{},el('span',{class:'st '+stt.c,text:stt.t}),stt.late&&stt.k!=='miss'?el('span',{class:'flag',text:'逾期'}):null,lr?el('div',{class:'mono mute',style:'font-size:12px;margin-top:4px',text:'退回 '+T(lr.at)+(lr.note?'：'+lr.note:'')}):null));
   var act=el('td',{});
-  if(S.admin){act.appendChild(el('button',{class:'btn pri sm',disabled:!!S.busy[key],text:S.busy[key]?'記錄中…':(v.length?'登記第'+(CN[v.length+1]||v.length+1)+'次修改':'登記交卷'),onclick:function(){stamp(p,st,null,S.draft[key]&&S.draft[key].note||'')}}));act.appendChild(document.createTextNode(' '))}
+  if(S.admin){act.appendChild(el('button',{class:'btn pri sm',disabled:!!S.busy[key],text:S.busy[key]?'記錄中…':(pendingFix(p.id,st)?'登記修正後重交':(v.length?'登記第'+(CN[v.length+1]||v.length+1)+'次修改':'登記交卷')),onclick:function(){stamp(p,st,null,S.draft[key]&&S.draft[key].note||'')}}));act.appendChild(document.createTextNode(' '));if(canReturn(p.id,st)){act.appendChild(el('button',{class:'btn sm',disabled:!!S.busy[key],text:'退回修正',onclick:function(){returnEv(p,st,null,S.draft[key]&&S.draft[key].note||'')}}));act.appendChild(document.createTextNode(' '))}}
   act.appendChild(el('button',{class:'btn sm','aria-expanded':isOpen?'true':'false',text:isOpen?'收合':'明細',onclick:function(){S.open=isOpen?null:key;renderRows()}}));
   tr.appendChild(act);tb.appendChild(tr);
   if(isOpen)tb.appendChild(detailRow(p,st,key))});
@@ -393,9 +417,9 @@ function detailRow(p,st,key){
  if(!evs.length)left.appendChild(el('span',{class:'none',text:'尚無紀錄'}));
  var n=0;
  evs.forEach(function(e,idx){
-  if(!e.void)n++;
+  var isRet=e.type==='return';if(!e.void&&!isRet)n++;
   var row=el('div',{class:'ev'+(e.void?' void':'')});
-  row.appendChild(el('span',{text:(e.void?'作廢':label(n))+'　事件 '+T(e.at)+(e.manual?'（補登）':'')+'　登記 '+T(e.rec||e.at)+(e.note?'　備註：'+e.note:'')}));
+  row.appendChild(el('span',{text:(e.void?'作廢':(isRet?'退回修正':label(n)))+'　事件 '+T(e.at)+(e.manual?'（補登）':'')+'　登記 '+T(e.rec||e.at)+(e.note?'　備註：'+e.note:'')}));
   if(S.admin&&!e.void){var armed=S.arm===key+':'+idx;row.appendChild(el('button',{class:'btn sm danger',text:armed?'再按一次確認作廢':'作廢',onclick:function(){if(armed){voidEv(p,st,idx)}else{S.arm=key+':'+idx;renderRows();setTimeout(function(){if(S.arm===key+':'+idx){S.arm=null;renderRows()}},4000)}}}))}
   left.appendChild(row)});
  var cols=[left];
@@ -403,7 +427,7 @@ function detailRow(p,st,key){
   var note=el('input',{class:'inp',id:'n-'+key,type:'text',placeholder:'備註（選填，例如：紙本已收）',value:d.note||'','aria-label':'備註'});note.addEventListener('input',function(){d.note=note.value});
   var at=el('input',{class:'inp',id:'a-'+key,type:'datetime-local',value:d.at||'','aria-label':'補登時間（台北時間）'});at.addEventListener('input',function(){d.at=at.value});
   cols.push(el('div',{},el('b',{text:'補登或加註'}),el('label',{class:'mute',for:'n-'+key,text:'備註'}),note,el('label',{class:'mute',for:'a-'+key,text:'補登時間（留空代表現在，台北時間）'}),at,
-   el('button',{class:'btn pri',style:'align-self:flex-start',disabled:!!S.busy[key],text:d.at?'以此時間補登':'現在登記',onclick:function(){stamp(p,st,d.at||null,d.note||'')}})))}
+   el('button',{class:'btn pri',style:'align-self:flex-start',disabled:!!S.busy[key],text:d.at?'以此時間補登':'現在登記',onclick:function(){stamp(p,st,d.at||null,d.note||'')}}),canReturn(p.id,st)?el('button',{class:'btn',style:'align-self:flex-start',disabled:!!S.busy[key],text:'退回修正',onclick:function(){returnEv(p,st,d.at||null,d.note||'')}}):null))}
  return el('tr',{class:'detail'},el('td',{colspan:'7'},el('div',{class:'detail-grid'},cols)))}
 
 /* ---------- 時程表 ---------- */
@@ -441,7 +465,7 @@ function renderAudit(v){
  var tb=el('tbody');
  S.audit.slice(0,300).forEach(function(a){tb.appendChild(el('tr',{},
   el('td',{class:'mono',text:T(a.at)}),el('td',{class:'name',text:a.pname||'—'}),el('td',{text:'階段 '+a.stage+'　'+(stageObj(a.stage).short||'')}),
-  el('td',{},el('span',{class:'st '+(a.action==='作廢'?'bad':a.action==='補登'?'mod':'ok'),text:a.action==='作廢'?'作廢 '+label(a.n):label(a.n)+(a.action==='補登'?'（補登）':'')})),
+  el('td',{},el('span',{class:'st '+(a.action==='作廢'?'bad':a.action==='退回'?'fix':a.action==='補登'?'mod':'ok'),text:alabel(a)})),
   el('td',{class:'mono mute',text:T(a.eff||a.at)}),el('td',{class:'mute',text:a.note||''})))});
  tbl.appendChild(tb);box.appendChild(tbl);v.appendChild(box)}
 
