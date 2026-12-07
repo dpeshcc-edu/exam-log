@@ -127,6 +127,7 @@ select.inp{min-width:140px}
   <main id="view"></main>
   <p class="note">每筆登記保留兩個時間：事件時間與實際登記時間。補登的時間以虛線框標示。時間取自這台電腦登記當下的時鐘，以台北時間顯示。作廢不會刪除，只會加上註記並寫入異動紀錄。資料只存在這個瀏覽器，請定期到「備份」分頁匯出（備份包含歷年全部考試）。</p>
 </div>
+<script src="plans.js"></script>
 <script>
 (function(){
 'use strict';
@@ -291,7 +292,7 @@ function renderHeader(){
  var b=$('banner');b.textContent='';
  if(S.noStore)b.appendChild(el('div',{class:'msg err',text:'這個瀏覽器不允許儲存網站資料，登記的內容關閉頁面後會消失。請改用一般（非無痕）視窗。'}));
  if(E.locked)b.appendChild(el('div',{class:'msg',text:'這場考試已封存，只能檢視。到「考試」分頁按「解除封存」才能再登記。'}));
- var tabs=[['overview','總表'],['stage','階段明細'],['timeline','時程表'],['audit','異動紀錄'],['exams','考試與歷年'],['backup','備份']];
+ var tabs=[['overview','總表'],['stage','階段明細'],['timeline','時程表'],['audit','異動紀錄'],['plans','考試範圍與節次'],['exams','考試與歷年'],['backup','備份']];
  var nav=$('tabs');nav.textContent='';
  tabs.forEach(function(x){nav.appendChild(el('button',{class:'tab',role:'tab','aria-selected':S.tab===x[0]?'true':'false',text:x[1],onclick:function(){S.tab=x[0];S.csv=null;S.err='';S.msg='';S.wipe=false;S.delx=null;if(x[0]!=='exams')S.form=null;render()}}))})}
 function daysLeftText(s){if(s.off)return s.dates;var ms=new Date(s.dl).getTime()-Date.now();if(ms<0)return '已截止　'+s.dlText;var d=Math.ceil(ms/864e5);return '截止 '+s.dlText+'　剩 '+d+' 天'}
@@ -561,7 +562,7 @@ function renderBackup(v){
 function render(){
  renderHeader();
  var v=$('view');var keep=document.activeElement&&document.activeElement.id;v.textContent='';
- if(S.tab==='overview')renderOverview(v);else if(S.tab==='stage')renderStage(v);else if(S.tab==='timeline')renderTimeline(v);else if(S.tab==='audit')renderAudit(v);else if(S.tab==='backup')renderBackup(v);else if(S.tab==='exams')renderExams(v);
+ if(S.tab==='overview')renderOverview(v);else if(S.tab==='stage')renderStage(v);else if(S.tab==='timeline')renderTimeline(v);else if(S.tab==='audit')renderAudit(v);else if(S.tab==='backup')renderBackup(v);else if(S.tab==='exams')renderExams(v);else if(S.tab==='plans'){var holder=document.createElement('div');v.appendChild(holder);Plans.mount(holder,{mode:'admin',exam:E.id})}
  if(keep){var e=document.getElementById(keep);if(e&&e.tagName!=='BUTTON'){try{e.focus()}catch(x){}}}}
 
 /* ---------- boot ---------- */

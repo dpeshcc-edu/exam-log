@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>考試範圍與節次填報</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* 與管理頁同一組深色控台色票。版面：標題、說明、填寫表單、每日總表。 */
+:root{--bg:#0D1411;--panel:#131D18;--panel2:#18251E;--line:#25352C;--text:#DCE8E0;--mute:#93A89B;--accent:#6EE7B7;--warn:#F2B54A;--bad:#FF8F80;--mono:'JetBrains Mono',ui-monospace,monospace;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:'Noto Sans TC',system-ui,sans-serif;font-size:15px;line-height:1.5}
+body{padding:0 16px 56px}
+.wrap{max-width:1200px;margin:0 auto;display:flex;flex-direction:column;gap:20px;padding-top:28px}
+.eyebrow{font-family:var(--mono);font-size:12px;color:var(--accent);letter-spacing:.08em}
+h1{margin:4px 0 0;font-size:28px;text-wrap:balance}
+ol{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:2px}
+.box{border:1px solid var(--line);border-radius:6px;background:var(--panel);padding:16px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">115學年度第一學期　期末評量</div>
+    <h1>考試範圍與節次填報</h1>
+  </header>
+  <div class="box">
+    <ol>
+      <li>選你的年級和科目。</li>
+      <li>選考試日期（1/11 到 1/15）和節次，再填考試範圍。</li>
+      <li>按「儲存」。同一年級同一時間只能考一科，重複時系統會提醒你。</li>
+    </ol>
+  </div>
+  <main id="app"></main>
+</div>
+<script src="plans.js"></script>
+<script>Plans.mount(document.getElementById('app'),{mode:'fill',exam:'final-115-1'});</script>
+</body>
+</html>
