@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>交卷時間記錄平台</title>
+<title>新竹縣大坪實小｜命題與審查交卷時間記錄</title>
 <meta name="robots" content="noindex">
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -110,6 +110,7 @@ select.inp{min-width:140px}
 .st.fix{color:var(--warn)}
 .pc.fix{border-color:var(--warn)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.sfoot{margin:36px 0 24px;padding-top:14px;border-top:1px solid var(--line);color:var(--mute);font-size:13px;text-align:center}.sfoot b{color:var(--text);font-weight:500}
 </style>
 </head>
 <body>
@@ -127,7 +128,8 @@ select.inp{min-width:140px}
   <main id="view"></main>
   <p class="note">每筆登記保留兩個時間：事件時間與實際登記時間。補登的時間以虛線框標示。時間取自這台電腦登記當下的時鐘，以台北時間顯示。作廢不會刪除，只會加上註記並寫入異動紀錄。資料只存在這個瀏覽器，請定期到「備份」分頁匯出（備份包含歷年全部考試）。</p>
 </div>
-<script src="plans.js?v=20261207d"></script>
+<div class="sfoot"><b>新竹縣大坪實小　教務組</b> 製作</div>
+<script src="plans.js?v=20261207e"></script>
 <script>
 (function(){
 'use strict';
@@ -284,7 +286,7 @@ function csvBox(){
 
 /* ---------- chrome ---------- */
 function renderHeader(){
- $('eyebrow').textContent=E?E.name:'';
+ $('eyebrow').textContent='新竹縣大坪實小　'+(E?E.name:'');
  $('role').textContent=E&&E.locked?'已封存（唯讀）':'本機登記模式';$('role').className='role'+(E&&E.locked?'':' admin');
  var sel=$('examsel');sel.textContent='';
  sortedExams().forEach(function(x){sel.appendChild(el('option',{value:x.id,text:x.name+(x.locked?'（已封存）':'')}))});
@@ -312,7 +314,7 @@ function exportOverviewPng(){
  function rr(a,b,w,h,r){x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+h,r);x.arcTo(a+w,b+h,a,b+h,r);x.arcTo(a,b+h,a,b,r);x.arcTo(a,b,a+w,b,r);x.closePath()}
  function tx(t,a,b,sz,col,wt,al){x.font=(wt||400)+' '+sz+'px '+FONT;x.fillStyle=col;x.textAlign=al||'left';x.textBaseline='alphabetic';x.fillText(t,a,b)}
  x.fillStyle='#fff';x.fillRect(0,0,W,H);
- tx((E?E.name:'')+'　試卷繳交總表',PADX,56,30,'#14231b',700);
+ tx((E?E.name:'')+'　試卷繳交總表',PADX,56,30,'#14231b',700);tx('新竹縣大坪實小　教務組',W-PADX,56,16,'#5b6b62',500,'right');
  tx('匯出時間 '+TF(new Date().toISOString())+'　｜　今天的時程：'+calendarStage(),PADX,86,15,'#5b6b62');
  var cnt={none:0,fix:0,late:0,done:0};
  PAPERS.forEach(function(p){var pr=progress(p.id);if(!pr.cur)cnt.none++;if(pr.pend)cnt.fix++;for(var st=1;st<=4;st++){if(status(p.id,st).k==='miss'){cnt.late++;break}}});
@@ -349,7 +351,7 @@ function exportOverviewPng(){
  late.forEach(function(it,i){var col=i%LCOLS,row=Math.floor(i/LCOLS),lx=PADX+col*((W-PADX*2)/LCOLS),yy=ly+30+row*LH;
   var bad=it.t==='逾期未交';tx('●',lx,yy,13,bad?'#c8483a':'#d99a1c');
   tx(CN[it.p.g]+'年級 '+it.p.sn+'　階段 '+it.st+' '+stageObj(it.st).short+'　'+it.t+'（截止 '+stageObj(it.st).dlText+'）',lx+20,yy,14,'#14231b')});
- tx('數字＝階段，「+1」＝該階段修改過 1 次，「!」＝待修正，虛線紅框＝截止日已過仍未交。',PADX,H-18,12,'#7a897f');
+ tx('數字＝階段，「+1」＝該階段修改過 1 次，「!」＝待修正，虛線紅框＝截止日已過仍未交。',PADX,H-18,12,'#7a897f');tx('新竹縣大坪實小　教務組　製作',W-PADX,H-18,12,'#7a897f',400,'right');
  return c}
 function savePng(){
  try{var c=exportOverviewPng();c.toBlob(function(b){
