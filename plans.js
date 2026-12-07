@@ -10,6 +10,12 @@ var PAPERS=[],PBY={};
 for(var g=1;g<=6;g++)SUBJ.forEach(function(sj){if(g<=2&&sj.k!=='ch'&&sj.k!=='ma')return;var p={id:'g'+g+sj.k,g:g,k:sj.k,sn:sj.n,name:CN[g]+'年級 '+sj.n};PAPERS.push(p);PBY[p.id]=p});
 
 function wd(d){var p=d.split('-');return '日一二三四五六'.charAt(new Date(Date.UTC(+p[0],+p[1]-1,+p[2])).getUTCDay())}
+var MON={Jan:1,Feb:2,Mar:3,Apr:4,May:5,Jun:6,Jul:7,Aug:8,Sep:9,Oct:10,Nov:11,Dec:12};
+function normDate(v){ // 試算表可能把日期存成日期格式，統一轉回 yyyy-MM-dd
+ v=String(v||'');if(/^\d{4}-\d{2}-\d{2}$/.test(v))return v;
+ var m=/^\w{3} (\w{3}) (\d{1,2}) (\d{4})/.exec(v);if(m&&MON[m[1]])return m[3]+'-'+('0'+MON[m[1]]).slice(-2)+'-'+('0'+m[2]).slice(-2);
+ var d=new Date(v);if(!isNaN(d.getTime())){var p={};new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(d).forEach(function(x){p[x.type]=x.value});return p.year+'-'+p.month+'-'+p.day}
+ return v}
 function md(d){var p=d.split('-');return (+p[1])+'/'+(+p[2])+'(週'+wd(d)+')'}
 function el(tag,p){var e=document.createElement(tag);p=p||{};for(var k in p){var v=p[k];if(k==='class')e.className=v;else if(k==='text')e.textContent=v;else if(k.slice(0,2)==='on')e.addEventListener(k.slice(2),v);else if(v===true)e.setAttribute(k,'');else if(v!==false&&v!=null)e.setAttribute(k,v)}
  for(var i=2;i<arguments.length;i++){var c=arguments[i];if(c==null||c===false)continue;if(Array.isArray(c)){c.forEach(function(x){e.appendChild(x)});continue}e.appendChild(typeof c==='string'?document.createTextNode(c):c)}return e}
@@ -33,7 +39,7 @@ function check(cfg,plans,pid,date,period,span,range){
 /* ---------- 儲存層 ---------- */
 function localKey(ex){return 'jiaojuan-plans-'+ex}
 async function loadPlans(ex){
- if(API){var r=await fetch(API+(API.indexOf('?')<0?'?':'&')+'exam='+encodeURIComponent(ex));var j=await r.json();if(!j.ok)throw new Error(j.error||'讀取失敗');var m={};(j.plans||[]).forEach(function(x){m[x.pid]=x});return {plans:m,now:j.now}}
+ if(API){var r=await fetch(API+(API.indexOf('?')<0?'?':'&')+'exam='+encodeURIComponent(ex));var j=await r.json();if(!j.ok)throw new Error(j.error||'讀取失敗');var m={};(j.plans||[]).forEach(function(x){x.date=normDate(x.date);m[x.pid]=x});return {plans:m,now:j.now}}
  try{var d=JSON.parse(localStorage.getItem(localKey(ex))||'{}');return {plans:d.plans||{},now:null}}catch(e){return {plans:{},now:null}}}
 async function post(body){var r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});var j=await r.json();if(!j.ok)throw new Error(j.error||'儲存失敗');return j}
 function saveLocal(ex,plans){localStorage.setItem(localKey(ex),JSON.stringify({plans:plans}))}
@@ -173,7 +179,7 @@ async function savePlan(S,ex,cfg,pid,admin,redraw){
  S.busy=true;redraw();
  try{
   var cur=S.plans[pid],now=new Date().toISOString();
-  if(API){var j=await post({action:'savePlan',exam:ex,pid:pid,date:f.date,period:+f.period,span:+f.span,range:f.range.trim(),baseVer:cur?cur.ver:0,code:admin?S.code:''});S.plans[pid]=j.plan;S.msg='已儲存 '+PBY[pid].name+'。伺服器記錄時間 '+tstr(j.plan.updatedAt)+'。'}
+  if(API){var j=await post({action:'savePlan',exam:ex,pid:pid,date:f.date,period:+f.period,span:+f.span,range:f.range.trim(),baseVer:cur?cur.ver:0,code:admin?S.code:''});j.plan.date=normDate(j.plan.date);S.plans[pid]=j.plan;S.msg='已儲存 '+PBY[pid].name+'。伺服器記錄時間 '+tstr(j.plan.updatedAt)+'。'}
   else{S.plans[pid]={pid:pid,date:f.date,period:+f.period,span:+f.span,range:f.range.trim(),locked:cur?!!cur.locked:false,updatedAt:now,ver:(cur?cur.ver:0)+1};saveLocal(ex,S.plans);S.msg='已儲存 '+PBY[pid].name+'。'}
  S.ts=Date.now();
  }catch(x){S.err=(x&&x.message?x.message:String(x));S.ts=0}
@@ -181,7 +187,7 @@ async function savePlan(S,ex,cfg,pid,admin,redraw){
 async function adminAct(S,ex,pid,action,extra,redraw){
  S.err='';S.msg='';S.busy=true;redraw();
  try{
-  if(API){var body=Object.assign({action:action,exam:ex,pid:pid,code:S.code},extra);var j=await post(body);if(action==='clearPlan')delete S.plans[pid];else S.plans[pid]=j.plan;S.msg='已完成。'}
+  if(API){var body=Object.assign({action:action,exam:ex,pid:pid,code:S.code},extra);var j=await post(body);if(action==='clearPlan')delete S.plans[pid];else{j.plan.date=normDate(j.plan.date);S.plans[pid]=j.plan}S.msg='已完成。'}
   else{if(action==='clearPlan')delete S.plans[pid];else if(S.plans[pid])S.plans[pid].locked=!!extra.locked;saveLocal(ex,S.plans);S.msg='已完成。'}
  }catch(x){S.err=(x&&x.message?x.message:String(x))}
  S.busy=false;redraw()}
